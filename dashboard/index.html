@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Self-Healing Microservices Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            animation: fadeIn 0.6s ease-in;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .service-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .service-card:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-5px);
+        }
+
+        .service-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .service-name {
+            font-size: 1.5rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .status-badge {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .status-badge.healthy {
+            background: #4ade80;
+            color: #4ade80;
+        }
+
+        .status-badge.unhealthy {
+            background: #f87171;
+            color: #f87171;
+            animation: pulse-red 0.6s infinite;
+        }
+
+        .status-badge.checking {
+            background: #fbbf24;
+            color: #fbbf24;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        @keyframes pulse-red {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.1); }
+        }
+
+        .metrics {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .metric {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+        }
+
+        .metric-label {
+            opacity: 0.8;
+            margin-bottom: 5px;
+        }
+
+        .metric-value {
+            font-size: 1.3rem;
+            font-weight: 600;
+        }
+
+        .buttons-group {
+            display: grid;
+            gap: 8px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        button:hover:not(:disabled) {
+            transform: scale(1.02);
+        }
+
+        button:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-crash {
+            background: linear-gradient(135deg, #f93c66 0%, #d32f2f 100%);
+            color: white;
+        }
+
+        .btn-crash:hover:not(:disabled) {
+            box-shadow: 0 0 20px rgba(249, 60, 102, 0.5);
+        }
+
+        .btn-cpu {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            color: white;
+        }
+
+        .btn-cpu:hover:not(:disabled) {
+            box-shadow: 0 0 20px rgba(255, 107, 107, 0.5);
+        }
+
+        .btn-memory {
+            background: linear-gradient(135deg, #ffa94d 0%, #ff922b 100%);
+            color: white;
+        }
+
+        .btn-memory:hover:not(:disabled) {
+            box-shadow: 0 0 20px rgba(255, 164, 77, 0.5);
+        }
+
+        .btn-refresh {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            width: 100%;
+        }
+
+        .btn-refresh:hover:not(:disabled) {
+            box-shadow: 0 0 20px rgba(79, 70, 229, 0.5);
+        }
+
+        .controls {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .controls h2 {
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .control-buttons {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .charts-section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .charts-section h2 {
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+        }
+
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 20px;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .status-log {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .status-log h2 {
+            margin-bottom: 15px;
+            font-size: 1.3rem;
+        }
+
+        .log-entry {
+            padding: 10px;
+            margin-bottom: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            border-left: 3px solid #4ade80;
+            animation: slideIn 0.3s ease;
+        }
+
+        .log-entry.error {
+            border-left-color: #f87171;
+        }
+
+        .log-entry.warning {
+            border-left-color: #fbbf24;
+        }
+
+        .log-entry.info {
+            border-left-color: #60a5fa;
+        }
+
+        .log-timestamp {
+            opacity: 0.7;
+            font-size: 0.85rem;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .loading {
+            display: inline-block;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🚀 Self-Healing Microservices</h1>
+            <p>Real-time Monitoring & Chaos Testing Dashboard</p>
+        </header>
+
+        <div class="dashboard-grid" id="dashboardGrid">
+            <!-- Service cards will be inserted here -->
+        </div>
+
+        <div class="controls">
+            <h2>🔧 System Controls</h2>
+            <div class="control-buttons">
+                <button class="btn-refresh" onclick="refreshAll()">🔄 Refresh All</button>
+                <button class="btn-crash" onclick="crashAll()">💥 Crash All</button>
+                <button class="btn-cpu" onclick="cpuSpikeAll()">🔥 CPU All</button>
+                <button class="btn-memory" onclick="memoryLeakAll()">💾 Memory All</button>
+            </div>
+        </div>
+
+        <div class="charts-section">
+            <h2>📊 Metrics</h2>
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <canvas id="requestsChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <canvas id="failuresChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-log">
+            <h2>📝 Event Log</h2>
+            <div id="logContainer"></div>
+        </div>
+    </div>
+
+    <script>
+        const SERVICES = ['auth', 'data', 'health'];
+        const POLL_INTERVAL = 2000; // 2 seconds
+        
+        let requestsData = { labels: [], datasets: [] };
+        let failuresData = { labels: [], datasets: [] };
+        let requestsChart, failuresChart;
+        let logs = [];
+
+        // Initialize charts
+        function initCharts() {
+            const ctxRequests = document.getElementById('requestsChart').getContext('2d');
+            const ctxFailures = document.getElementById('failuresChart').getContext('2d');
+
+            requestsChart = new Chart(ctxRequests, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Auth Requests', borderColor: '#60a5fa', data: [], tension: 0.4 },
+                        { label: 'Data Requests', borderColor: '#34d399', data: [], tension: 0.4 },
+                        { label: 'Health Requests', borderColor: '#fbbf24', data: [], tension: 0.4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#fff' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { color: '#fff' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#fff' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        }
+                    }
+                }
+            });
+
+            failuresChart = new Chart(ctxFailures, {
+                type: 'bar',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Auth Failures', backgroundColor: '#f87171', data: [] },
+                        { label: 'Data Failures', backgroundColor: '#fb923c', data: [] },
+                        { label: 'Health Failures', backgroundColor: '#a78bfa', data: [] }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#fff' }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            ticks: { color: '#fff' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        },
+                        x: {
+                            ticks: { color: '#fff' },
+                            grid: { color: 'rgba(255,255,255,0.1)' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Create service card HTML
+        function createServiceCard(service) {
+            return `
+                <div class="service-card">
+                    <div class="service-header">
+                        <div class="service-name">${service}</div>
+                        <div class="status-badge checking" id="status-${service}"></div>
+                    </div>
+                    <div class="metrics">
+                        <div class="metric">
+                            <div class="metric-label">Status</div>
+                            <div class="metric-value" id="health-${service}">—</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Requests</div>
+                            <div class="metric-value" id="requests-${service}">0</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Errors</div>
+                            <div class="metric-value" id="errors-${service}">0</div>
+                        </div>
+                        <div class="metric">
+                            <div class="metric-label">Failures</div>
+                            <div class="metric-value" id="failures-${service}">0</div>
+                        </div>
+                    </div>
+                    <div class="buttons-group">
+                        <button onclick="callEndpoint('${service}', 'health')">/health</button>
+                        <button onclick="callEndpoint('${service}', 'status')">/status</button>
+                        <button onclick="callEndpoint('${service}', 'metrics')">/metrics</button>
+                        <button class="btn-crash" onclick="crashService('${service}')">💥 Crash</button>
+                        <button class="btn-cpu" onclick="cpuSpikeService('${service}')">🔥 CPU Spike</button>
+                        <button class="btn-memory" onclick="memoryLeakService('${service}')">💾 Memory Leak</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Render dashboard
+        function renderDashboard() {
+            const grid = document.getElementById('dashboardGrid');
+            grid.innerHTML = SERVICES.map(service => createServiceCard(service)).join('');
+        }
+
+        // Check service health
+        async function checkServiceHealth(service) {
+            try {
+                const response = await fetch(`/api/service/${service}/health`);
+                if (!response.ok) {
+                    return false;
+                }
+                const data = await response.json();
+                return data.ok && data.status_code === 200;
+            } catch (error) {
+                return false;
+            }
+        }
+
+        // Update service status
+        async function updateServiceStatus(service) {
+            const healthy = await checkServiceHealth(service);
+            const badge = document.getElementById(`status-${service}`);
+            const healthDisplay = document.getElementById(`health-${service}`);
+
+            if (healthy) {
+                badge.className = 'status-badge healthy';
+                healthDisplay.textContent = '✓ UP';
+                addLog(`${service} is healthy`, 'info');
+            } else {
+                badge.className = 'status-badge unhealthy';
+                healthDisplay.textContent = '✗ DOWN';
+                addLog(`${service} is unhealthy`, 'error');
+            }
+        }
+
+        // Trigger chaos
+        async function triggerChaos(service, action) {
+            try {
+                const response = await fetch(`/api/service/${service}/${action}`, {
+                    method: 'POST'
+                });
+                if (response.ok) {
+                    addLog(`Triggered ${action} on ${service}`, 'warning');
+                }
+            } catch (error) {
+                addLog(`Failed to trigger ${action} on ${service}`, 'error');
+            }
+        }
+
+        // Call basic endpoints like /health, /status, /metrics
+        async function callEndpoint(service, action) {
+            addLog(`Calling ${service} /${action}...`, 'info');
+            try {
+                const response = await fetch(`/api/service/${service}/${action}`);
+                const data = await response.json();
+
+                if (response.ok && data.ok !== false) {
+                    addLog(`${service} /${action} → ${data.status_code || response.status}`, 'info');
+                } else {
+                    addLog(
+                        `${service} /${action} failed: ${data.error || data.status_code || response.status}`,
+                        'error'
+                    );
+                }
+            } catch (error) {
+                addLog(`${service} /${action} failed: ${error}`, 'error');
+            }
+        }
+
+        // Control functions
+        async function crashService(service) {
+            addLog(`Crashing ${service}...`, 'warning');
+            await triggerChaos(service, 'crash');
+        }
+
+        async function cpuSpikeService(service) {
+            addLog(`CPU spike on ${service}...`, 'warning');
+            await triggerChaos(service, 'cpu');
+        }
+
+        async function memoryLeakService(service) {
+            addLog(`Memory leak on ${service}...`, 'warning');
+            await triggerChaos(service, 'memory');
+        }
+
+        async function crashAll() {
+            for (const service of SERVICES) {
+                await crashService(service);
+            }
+        }
+
+        async function cpuSpikeAll() {
+            for (const service of SERVICES) {
+                await cpuSpikeService(service);
+            }
+        }
+
+        async function memoryLeakAll() {
+            for (const service of SERVICES) {
+                await memoryLeakService(service);
+            }
+        }
+
+        async function refreshAll() {
+            for (const service of SERVICES) {
+                await updateServiceStatus(service);
+            }
+        }
+
+        // Add log entry
+        function addLog(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            logs.unshift({ message, type, timestamp });
+            logs = logs.slice(0, 50); // Keep last 50 logs
+
+            const container = document.getElementById('logContainer');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = `
+                <div class="log-timestamp">${timestamp}</div>
+                <div>${message}</div>
+            `;
+            container.insertBefore(entry, container.firstChild);
+
+            // Remove old entries
+            while (container.children.length > 50) {
+                container.removeChild(container.lastChild);
+            }
+        }
+
+        // Poll service status
+        function startPolling() {
+            setInterval(async () => {
+                for (const service of SERVICES) {
+                    await updateServiceStatus(service);
+                }
+            }, POLL_INTERVAL);
+        }
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            renderDashboard();
+            initCharts();
+            startPolling();
+            refreshAll();
+            addLog('Dashboard initialized', 'info');
+        });
+    </script>
+</body>
+</html>

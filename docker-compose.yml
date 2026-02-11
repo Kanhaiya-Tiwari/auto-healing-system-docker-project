@@ -1,0 +1,97 @@
+services:
+  auth:
+    build:
+      context: ./services/auth
+    ports:
+      - "8001:8000"
+    restart: on-failure
+    labels:
+      - "com.docker.compose.service=auth"
+    volumes:
+      - shared-logs:/var/log/app
+
+  data:
+    build:
+      context: ./services/data
+    ports:
+      - "8002:8000"
+    restart: on-failure
+    labels:
+      - "com.docker.compose.service=data"
+    volumes:
+      - shared-logs:/var/log/app
+
+  health:
+    build:
+      context: ./services/health
+    ports:
+      - "8003:8000"
+    restart: on-failure
+    labels:
+      - "com.docker.compose.service=health"
+    volumes:
+      - shared-logs:/var/log/app
+
+  watchdog:
+    build:
+      context: ./watchdog
+    environment:
+      - WATCHDOG_ALERT_WEBHOOK=${WATCHDOG_ALERT_WEBHOOK:-http://localhost:5000/alert}
+    depends_on:
+      - auth
+      - data
+      - health
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - shared-logs:/var/log/watchdog
+
+  dashboard:
+    build:
+      context: ./dashboard
+    ports:
+      - "8080:5000"
+    depends_on:
+      - auth
+      - data
+      - health
+    environment:
+      - FLASK_ENV=production
+
+  prometheus:
+    image: prom/prometheus:latest
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      - auth
+      - data
+      - health
+
+  loki:
+    image: grafana/loki:latest
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - ./monitoring/loki-config.yaml:/etc/loki/local-config.yaml:ro
+    ports:
+      - "3100:3100"
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+      - loki
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - grafana-storage:/var/lib/grafana
+
+volumes:
+  shared-logs:
+  grafana-storage:
+

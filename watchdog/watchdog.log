@@ -1,0 +1,4 @@
+2026-02-11 10:50:07,739 INFO Starting monitor for service auth
+2026-02-11 10:50:07,739 INFO Starting monitor for service health
+2026-02-11 10:50:07,739 INFO Starting monitor for service data
+2026-02-11 10:51:00,694 INFO Watchdog stopping

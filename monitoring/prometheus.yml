@@ -1,0 +1,28 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'self-healing-system'
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  - job_name: 'auth-service'
+    static_configs:
+      - targets: ['auth:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  - job_name: 'data-service'
+    static_configs:
+      - targets: ['data:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
+
+  - job_name: 'health-service'
+    static_configs:
+      - targets: ['health:8000']
+    metrics_path: '/metrics'
+    scrape_interval: 5s
